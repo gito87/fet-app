@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Family Expense Tracker</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #263449;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-bg: rgba(56, 189, 248, 0.16);
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      overscroll-behavior-y: contain;
+    }
+    .hidden { display: none !important; }
+
+    /* PIN LOCK SCREEN */
+    #pin-screen {
+      position: fixed; inset: 0; z-index: 100;
+      background: linear-gradient(180deg, #0f172a 0%, #111c33 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px;
+    }
+    .pin-logo {
+      width: 64px; height: 64px; border-radius: 18px;
+      background: var(--surface); border: 2px solid var(--primary);
+      display: grid; place-items: center; font-size: 28px; margin-bottom: 16px;
+    }
+    .pin-title { font-size: 20px; font-weight: 700; margin: 0 0 6px; }
+    .pin-sub { font-size: 13px; color: var(--muted); margin: 0 0 24px; }
+    .pin-dots { display: flex; gap: 12px; margin-bottom: 12px; }
+    .pin-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid var(--muted); transition: all .15s;
+    }
+    .pin-dot.filled { background: var(--primary); border-color: var(--primary); transform: scale(1.1); }
+    .pin-error { color: var(--red); font-size: 13px; height: 18px; margin-bottom: 14px; }
+    .keypad {
+      display: grid; grid-template-columns: repeat(3, 76px); gap: 14px;
+    }
+    .key {
+      height: 64px; border-radius: 18px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text);
+      font-size: 24px; font-weight: 600; cursor: pointer;
+      display: grid; place-items: center; user-select: none;
+    }
+    .key:active { background: var(--surface-2); transform: scale(0.96); }
+    .key.ghost { background: transparent; border-color: transparent; font-size: 16px; color: var(--muted); }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+    .shake { animation: shake 0.28s ease-in-out; }
+
+    /* APP SHELL */
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
+    }
+    header h1 { font-size: 17px; margin: 0; font-weight: 700; }
+    .icon-btn {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      border-radius: 10px; width: 36px; height: 36px; font-size: 16px;
+      display: inline-grid; place-items: center; cursor: pointer;
+    }
+    .icon-btn:active { background: var(--surface-2); }
+    .header-actions { display: flex; gap: 8px; }
+
+    main { max-width: 560px; margin: 0 auto; padding: 12px 14px 96px; }
+
+    /* CYCLE BAR */
+    .cycle-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 12px;
+    }
+    .cycle-btn {
+      flex: 1; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); border-radius: 12px; padding: 9px 12px;
+      font-size: 13px; font-weight: 600; cursor: pointer; text-align: center;
+    }
+
+    /* CARDS */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; margin-bottom: 10px;
+    }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+    .hero-amount { font-size: 28px; font-weight: 800; margin: 4px 0 10px; letter-spacing: -0.5px; }
+    .progress-track { height: 8px; background: #0f172a; border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
+    .progress-fill { height: 100%; border-radius: 99px; transition: width .3s ease; }
+    .hero-sub { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+    .safe-pill {
+      margin-top: 8px; font-size: 12px; color: var(--primary);
+      background: var(--primary-bg); padding: 6px 10px; border-radius: 10px;
+      display: inline-block;
+    }
+
+    /* 3-COL METRICS */
+    .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .metric-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px; cursor: pointer; transition: border-color .15s;
+    }
+    .metric-card.active { border-color: var(--primary); background: var(--primary-bg); }
+    .metric-label { font-size: 11px; color: var(--muted); }
+    .metric-val { font-size: 14px; font-weight: 700; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* CATEGORY BREAKDOWN */
+    .cat-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .cat-row { margin-top: 10px; }
+    .cat-row-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .cat-bar-track { height: 6px; background: #0f172a; border-radius: 99px; overflow: hidden; }
+    .cat-bar-fill { height: 100%; background: var(--primary); border-radius: 99px; }
+
+    /* SEARCH & CHIPS */
+    .search-input {
+      width: 100%; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); border-radius: 12px; padding: 10px 12px;
+      font-size: 14px; outline: none; margin-bottom: 8px;
+    }
+    .search-input:focus { border-color: var(--primary); }
+    .chips {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto; background: var(--surface); border: 1px solid var(--border);
+      color: var(--muted); border-radius: 99px; padding: 6px 12px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--primary-bg); border-color: var(--primary); color: var(--primary); }
+
+    /* TRANSACTION LIST */
+    .tx-item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      cursor: pointer;
+    }
+    .tx-item.excluded { opacity: 0.55; }
+    .tx-item.excluded .tx-merchant, .tx-item.excluded .tx-amt { text-decoration: line-through; }
+    .tx-merchant { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .tx-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .tx-note { font-size: 11px; color: var(--primary); margin-top: 3px; }
+    .tx-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .tag {
+      font-size: 10px; padding: 3px 8px; border-radius: 99px;
+      background: var(--surface-2); color: var(--text);
+    }
+    .tag.cc { background: rgba(245, 158, 11, 0.2); color: var(--amber); font-weight: 700; }
+    .tag.excl { background: rgba(239, 68, 68, 0.2); color: var(--red); }
+    .tx-amt { font-size: 14px; font-weight: 700; white-space: nowrap; }
+
+    /* FAB */
+    .fab {
+      position: fixed; right: 18px; bottom: 22px; z-index: 30;
+      width: 56px; height: 56px; border-radius: 18px; border: none;
+      background: var(--primary); color: #0f172a;
+      font-size: 28px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+    }
+
+    /* MODALS */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(4px);
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .modal {
+      width: 100%; max-width: 560px; max-height: 88dvh; overflow-y: auto;
+      background: var(--surface); border-top: 1px solid var(--border);
+      border-radius: 22px 22px 0 0; padding: 18px 16px 28px;
+    }
+    .modal h2 { margin: 0 0 14px; font-size: 17px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); border-radius: 10px; padding: 10px 12px; font-size: 14px;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .switch-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; font-size: 13px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .btn {
+      flex: 1; padding: 11px; border-radius: 12px; font-size: 14px; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #0f172a; }
+
+    /* TOAST & BANNER */
+    .banner {
+      background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca; padding: 10px 12px; border-radius: 12px; font-size: 12px; margin-bottom: 10px;
+    }
+    #toast {
+      position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%);
+      background: #020617; border: 1px solid var(--border); color: var(--text);
+      padding: 10px 16px; border-radius: 99px; font-size: 13px; z-index: 90;
+      opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    #toast.show { opacity: 1; }
+    .empty { text-align: center; color: var(--muted); padding: 36px 12px; font-size: 13px; }
+    .spinner {
+      height: 3px; width: 100%; background: var(--primary-bg); overflow: hidden; position: fixed; top: 61px; left: 0; z-index: 25;
+    }
+    .spinner::after {
+      content: ""; display: block; height: 100%; width: 35%; background: var(--primary);
+      animation: slide 1s infinite ease-in-out;
+    }
+    @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+  </style>
+</head>
+<body>
+
+  <!-- PIN LOCK SCREEN -->
+  <div id="pin-screen">
+    <div class="pin-logo">🔒</div>
+    <h2 class="pin-title">Family Expense Tracker</h2>
+    <p class="pin-sub">Enter 6-digit PIN to unlock</p>
+    <div class="pin-dots" id="pin-dots">
+      <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+      <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+    </div>
+    <div class="pin-error" id="pin-error"></div>
+    <div class="keypad" id="keypad">
+      <button class="key" data-k="1">1</button>
+      <button class="key" data-k="2">2</button>
+      <button class="key" data-k="3">3</button>
+      <button class="key" data-k="4">4</button>
+      <button class="key" data-k="5">5</button>
+      <button class="key" data-k="6">6</button>
+      <button class="key" data-k="7">7</button>
+      <button class="key" data-k="8">8</button>
+      <button class="key" data-k="9">9</button>
+      <button class="key ghost" data-k="clear">Clear</button>
+      <button class="key" data-k="0">0</button>
+      <button class="key ghost" data-k="del">⌫</button>
+    </div>
+  </div>
+
+  <!-- LOADING BAR -->
+  <div id="loading-bar" class="spinner hidden"></div>
+
+  <!-- MAIN APP -->
+  <div id="app" class="hidden">
+    <header>
+      <h1>Family Expenses</h1>
+      <div class="header-actions">
+        <button class="icon-btn" id="btn-sync" title="Sync Gmail">🔄</button>
+        <button class="icon-btn" id="btn-settings" title="Settings">⚙️</button>
+        <button class="icon-btn" id="btn-lock" title="Lock App">🔒</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="error-banner" class="banner hidden"></div>
+
+      <!-- Cycle Bar -->
+      <div class="cycle-bar">
+        <button class="icon-btn" id="btn-prev-cycle">◀</button>
+        <button class="cycle-btn" id="btn-date-modal">Loading...</button>
+        <button class="icon-btn" id="btn-next-cycle">▶</button>
+      </div>
+
+      <!-- Hero Salary vs Expense Card -->
+      <div class="card">
+        <div class="hero-top">
+          <span>Total Household Expense</span>
+          <span id="hero-pct"></span>
+        </div>
+        <div class="hero-amount" id="hero-total">Rp0</div>
+        <div class="progress-track"><div class="progress-fill" id="hero-bar" style="width:0%"></div></div>
+        <div class="hero-sub">
+          <span id="hero-salary">Salary: Rp0</span>
+          <span id="hero-left">Left: Rp0</span>
+        </div>
+        <div id="hero-safe" class="safe-pill hidden"></div>
+      </div>
+
+      <!-- Me / Wife / Est CC Bill -->
+      <div class="metrics-grid">
+        <div class="metric-card" id="card-me">
+          <div class="metric-label">Me</div>
+          <div class="metric-val" id="val-me">Rp0</div>
+        </div>
+        <div class="metric-card" id="card-wife">
+          <div class="metric-label">Wife</div>
+          <div class="metric-val" id="val-wife">Rp0</div>
+        </div>
+        <div class="metric-card" id="card-cc">
+          <div class="metric-label">Est. CC Bill</div>
+          <div class="metric-val" id="val-cc">Rp0</div>
+        </div>
+      </div>
+
+      <!-- Category Breakdown -->
+      <div class="card" id="cat-card">
+        <div class="cat-header" id="cat-toggle">
+          <span>Category Breakdown</span>
+          <span id="cat-arrow">▼</span>
+        </div>
+        <div id="cat-body" class="hidden"></div>
+      </div>
+
+      <!-- Search & Filter Chips -->
+      <input type="search" id="search-input" class="search-input" placeholder="Search merchant, bank, note..." />
+      <div class="chips" id="filter-chips"></div>
+
+      <!-- Transaction List -->
+      <div id="tx-list"></div>
+    </main>
+
+    <button class="fab" id="btn-add-manual" title="Add Cash Expense">+</button>
+  </div>
+
+  <!-- DATE RANGE MODAL -->
+  <div id="modal-dates" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2>Select Date Range</h2>
+      <div class="row-2">
+        <div class="field"><label>Start Date</label><input type="date" id="inp-start" /></div>
+        <div class="field"><label>End Date</label><input type="date" id="inp-end" /></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="btn-reset-cycle">This Cycle</button>
+        <button class="btn" data-close="modal-dates">Cancel</button>
+        <button class="btn primary" id="btn-apply-dates">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT TRANSACTION MODAL -->
+  <div id="modal-edit" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2>Edit Transaction</h2>
+      <div id="edit-summary" style="font-size:14px;font-weight:700;margin-bottom:12px;"></div>
+      <div class="row-2">
+        <div class="field">
+          <label>Owner</label>
+          <select id="edit-owner"><option value="ME">Me</option><option value="WIFE">Wife</option></select>
+        </div>
+        <div class="field">
+          <label>Category</label>
+          <select id="edit-category"></select>
+        </div>
+      </div>
+      <div class="switch-row">
+        <label for="edit-remember">Remember category for this merchant</label>
+        <input type="checkbox" id="edit-remember" />
+      </div>
+      <div class="field">
+        <label>Note (optional)</label>
+        <input type="text" id="edit-note" placeholder="e.g. Belanja bulanan" />
+      </div>
+      <div class="switch-row">
+        <label for="edit-excluded">Exclude from Total</label>
+        <input type="checkbox" id="edit-excluded" />
+      </div>
+      <div class="field hidden" id="edit-reason-wrap">
+        <label>Exclude Reason</label>
+        <input type="text" id="edit-reason" placeholder="e.g. Internal Transfer / Duplicate" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" data-close="modal-edit">Cancel</button>
+        <button class="btn primary" id="btn-save-edit">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD MANUAL CASH MODAL -->
+  <div id="modal-manual" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2>Add Cash Expense</h2>
+      <div class="field"><label>Amount (IDR)</label><input type="number" id="man-amount" inputmode="numeric" placeholder="50000" /></div>
+      <div class="field"><label>Merchant / Description</label><input type="text" id="man-merchant" placeholder="e.g. Nasi Goreng / Parkir" /></div>
+      <div class="row-2">
+        <div class="field"><label>Owner</label><select id="man-owner"><option value="ME">Me</option><option value="WIFE">Wife</option></select></div>
+        <div class="field"><label>Category</label><select id="man-category"></select></div>
+      </div>
+      <div class="row-2">
+        <div class="field"><label>Date</label><input type="date" id="man-date" /></div>
+        <div class="field"><label>Note</label><input type="text" id="man-note" placeholder="Optional" /></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" data-close="modal-manual">Cancel</button>
+        <button class="btn primary" id="btn-save-manual">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2>Settings</h2>
+      <div class="field"><label>Apps Script Web App URL</label><input type="url" id="set-url" placeholder="https://script.google.com/macros/s/.../exec" /></div>
+      <div class="field"><label>Secret API Key</label><input type="password" id="set-key" placeholder="Your API_KEY from Code.gs" /></div>
+      <div class="row-2">
+        <div class="field"><label>My Salary (IDR)</label><input type="number" id="set-my-sal" inputmode="numeric" /></div>
+        <div class="field"><label>Wife Salary (IDR)</label><input type="number" id="set-wife-sal" inputmode="numeric" /></div>
+      </div>
+      <div class="field"><label>Payday Cycle Start Day (1–28)</label><input type="number" id="set-cycle-day" min="1" max="28" value="25" /></div>
+      <div class="modal-actions">
+        <button class="btn" data-close="modal-settings">Cancel</button>
+        <button class="btn primary" id="btn-save-settings">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const PIN_SALT = "fet-v1-salt-9x7k:";
+    const PIN_HASH = "3a7be8f3c96bda7935c4cc5eb6d1249e104af42bdc26a9a015b15877e622f5c2";
+    const AUTO_LOCK_MS = 2 * 60 * 1000;
+    const DEFAULT_CATS = [
+      "Food & Dining","Transport","Bills & Utilities","Shopping",
+      "Groceries","Health","Subscription","Family & Kids","Transfer","Cash","Other"
+    ];
+
+    const state = {
+      pinInput: "",
+      unlocked: false,
+      lastHiddenAt: 0,
+      url: localStorage.getItem("fet_url") || "",
+      apiKey: localStorage.getItem("fet_key") || "",
+      startDate: "",
+      endDate: "",
+      transactions: [],
+      config: { mySalary: 0, wifeSalary: 0, cycleStartDay: 25 },
+      categories: [...DEFAULT_CATS],
+      search: "",
+      ownerFilter: "ALL",
+      ccOnly: false,
+      catFilter: "ALL",
+      showExcluded: false,
+      catExpanded: false,
+      editingTx: null,
+    };
+
+    // ---- PIN LOCK LOGIC ----
+    const pinDots = [...document.querySelectorAll(".pin-dot")];
+    const pinError = document.getElementById("pin-error");
+    const pinScreen = document.getElementById("pin-screen");
+    const appEl = document.getElementById("app");
+
+    function updatePinUI() {
+      pinDots.forEach((d, i) => d.classList.toggle("filled", i < state.pinInput.length));
+    }
+
+    function lockApp() {
+      state.unlocked = false;
+      state.pinInput = "";
+      pinError.textContent = "";
+      updatePinUI();
+      appEl.classList.add("hidden");
+      pinScreen.classList.remove("hidden");
+    }
+
+    function unlockApp() {
+      state.unlocked = true;
+      state.pinInput = "";
+      pinScreen.classList.add("hidden");
+      appEl.classList.remove("hidden");
+      if (!state.startDate) setCycleFromDay(state.config.cycleStartDay || 25);
+      if (state.url) loadExpenses();
+      else showBanner("Tap ⚙️ Settings to enter your Apps Script Web App URL & Secret API Key.");
+    }
+
+    async function verifyPin(pin) {
+      const data = new TextEncoder().encode(PIN_SALT + pin);
+      const buf = await crypto.subtle.digest("SHA-256", data);
+      const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      return hex === PIN_HASH;
+    }
+
+    document.getElementById("keypad").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".key");
+      if (!btn) return;
+      const k = btn.dataset.k;
+      pinError.textContent = "";
+      if (k === "clear") { state.pinInput = ""; }
+      else if (k === "del") { state.pinInput = state.pinInput.slice(0, -1); }
+      else if (state.pinInput.length < 6) { state.pinInput += k; }
+      updatePinUI();
+
+      if (state.pinInput.length === 6) {
+        const ok = await verifyPin(state.pinInput);
+        if (ok) {
+          unlockApp();
+        } else {
+          pinError.textContent = "Incorrect PIN";
+          document.getElementById("pin-dots").classList.add("shake");
+          setTimeout(() => {
+            document.getElementById("pin-dots").classList.remove("shake");
+            state.pinInput = "";
+            updatePinUI();
+          }, 320);
+        }
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        state.lastHiddenAt = Date.now();
+      } else if (state.unlocked && state.lastHiddenAt && Date.now() - state.lastHiddenAt > AUTO_LOCK_MS) {
+        lockApp();
+      }
+    });
+
+    document.getElementById("btn-lock").addEventListener("click", lockApp);
+
+    // ---- DATE HELPERS ----
+    function fmtDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function setCycleFromDay(startDay) {
+      const day = Math.min(28, Math.max(1, Number(startDay) || 25));
+      const now = new Date();
+      let start = new Date(now.getFullYear(), now.getMonth(), day);
+      if (now.getDate() < day) start = new Date(now.getFullYear(), now.getMonth() - 1, day);
+      const end = new Date(start.getFullYear(), start.getMonth() + 1, day - 1);
+      state.startDate = fmtDate(start);
+      state.endDate = fmtDate(end);
+    }
+
+    function shiftCycle(months) {
+      const [y, m, d] = state.startDate.split("-").map(Number);
+      const start = new Date(y, m - 1 + months, d);
+      const end = new Date(start.getFullYear(), start.getMonth() + 1, d - 1);
+      state.startDate = fmtDate(start);
+      state.endDate = fmtDate(end);
+      loadExpenses();
+    }
+
+    // ---- FORMATTERS ----
+    const idrFmt = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+    function fmtIDR(n) { return idrFmt.format(Number(n) || 0); }
+    function fmtCompact(n) {
+      const v = Number(n) || 0;
+      if (v >= 1e9) return `Rp${(v / 1e9).toFixed(1)}M`;
+      if (v >= 1e6) return `Rp${(v / 1e6).toFixed(2)}jt`;
+      if (v >= 1e3) return `Rp${Math.round(v / 1e3)}k`;
+      return fmtIDR(v);
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function showBanner(msg) {
+      const b = document.getElementById("error-banner");
+      if (!msg) { b.classList.add("hidden"); return; }
+      b.textContent = msg;
+      b.classList.remove("hidden");
+    }
+
+    function setLoading(on) {
+      document.getElementById("loading-bar").classList.toggle("hidden", !on);
+    }
+
+    // ---- API CALLS (CORS-SAFE FOR APPS SCRIPT) ----
+    async function loadExpenses() {
+      if (!state.url) return;
+      setLoading(true);
+      showBanner("");
+      try {
+        const u = new URL(state.url);
+        u.searchParams.set("action", "expenses");
+        u.searchParams.set("key", state.apiKey);
+        u.searchParams.set("startDate", state.startDate);
+        u.searchParams.set("endDate", state.endDate);
+        const res = await fetch(u.toString());
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        state.transactions = data.transactions || [];
+        state.config = data.config || state.config;
+        if (Array.isArray(data.categories) && data.categories.length) state.categories = data.categories;
+        render();
+      } catch (err) {
+        showBanner("Failed to load: " + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function postApi(payload) {
+      // Use text/plain to avoid CORS preflight OPTIONS on Google Apps Script Web Apps
+      const res = await fetch(state.url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ ...payload, apiKey: state.apiKey }),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      return data;
+    }
+
+    // ---- RENDER ----
+    function render() {
+      document.getElementById("btn-date-modal").textContent = `${state.startDate} → ${state.endDate}`;
+
+      const active = state.transactions.filter((t) => !t.excluded);
+      const total = active.reduce((s, t) => s + t.amount, 0);
+      const me = active.filter((t) => t.owner === "ME").reduce((s, t) => s + t.amount, 0);
+      const wife = active.filter((t) => t.owner === "WIFE").reduce((s, t) => s + t.amount, 0);
+      const cc = active.filter((t) => t.isCreditCard).reduce((s, t) => s + t.amount, 0);
+      const exclCount = state.transactions.length - active.length;
+
+      const salary = (Number(state.config.mySalary) || 0) + (Number(state.config.wifeSalary) || 0);
+      const left = salary - total;
+      const ratio = salary > 0 ? total / salary : 0;
+      const color = ratio >= 1 ? "var(--red)" : ratio >= 0.8 ? "var(--amber)" : "var(--green)";
+
+      document.getElementById("hero-total").textContent = fmtIDR(total);
+      document.getElementById("hero-pct").textContent = salary > 0 ? `${Math.round(ratio * 100)}% of salary` : "";
+      document.getElementById("hero-pct").style.color = color;
+      const bar = document.getElementById("hero-bar");
+      bar.style.width = `${Math.min(100, Math.round(ratio * 100))}%`;
+      bar.style.background = color;
+      document.getElementById("hero-salary").textContent = `Salary: ${fmtIDR(salary)}`;
+      const leftEl = document.getElementById("hero-left");
+      leftEl.textContent = left < 0 ? `Over by ${fmtIDR(-left)}` : `Left: ${fmtIDR(left)}`;
+      leftEl.style.color = color;
+
+      // Safe to spend per day
+      const safeEl = document.getElementById("hero-safe");
+      const today = new Date(); today.setHours(0,0,0,0);
+      const [ey, em, ed] = state.endDate.split("-").map(Number);
+      const endObj = new Date(ey, em - 1, ed);
+      const daysLeft = Math.floor((endObj - today) / 86400000) + 1;
+      if (salary > 0 && left > 0 && daysLeft > 0) {
+        safeEl.textContent = `Safe to spend: ${fmtIDR(Math.floor(left / daysLeft))}/day (${daysLeft}d left)`;
+        safeEl.classList.remove("hidden");
+      } else {
+        safeEl.classList.add("hidden");
+      }
+
+      // Metric cards
+      document.getElementById("val-me").textContent = fmtCompact(me);
+      document.getElementById("val-wife").textContent = fmtCompact(wife);
+      document.getElementById("val-cc").textContent = fmtCompact(cc);
+      document.getElementById("card-me").classList.toggle("active", state.ownerFilter === "ME");
+      document.getElementById("card-wife").classList.toggle("active", state.ownerFilter === "WIFE");
+      document.getElementById("card-cc").classList.toggle("active", state.ccOnly);
+
+      // Category breakdown
+      const catMap = {};
+      active.forEach((t) => { catMap[t.category] = (catMap[t.category] || 0) + t.amount; });
+      const catEntries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+      const catBody = document.getElementById("cat-body");
+      catBody.innerHTML = catEntries.map(([c, amt]) => {
+        const pct = total > 0 ? Math.round((amt / total) * 100) : 0;
+        return `<div class="cat-row">
+          <div class="cat-row-top"><span>${esc(c)}</span><span>${fmtIDR(amt)} (${pct}%)</span></div>
+          <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join("");
+      catBody.classList.toggle("hidden", !state.catExpanded);
+      document.getElementById("cat-arrow").textContent = state.catExpanded ? "▲" : "▼";
+
+      // Filter chips
+      const chips = [];
+      chips.push(`<button class="chip ${state.catFilter === "ALL" ? "active" : ""}" data-cat="ALL">All</button>`);
+      if (exclCount > 0) {
+        chips.push(`<button class="chip ${state.showExcluded ? "active" : ""}" data-excl="1">Excluded (${exclCount})</button>`);
+      }
+      state.categories.forEach((c) => {
+        chips.push(`<button class="chip ${state.catFilter === c ? "active" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`);
+      });
+      document.getElementById("filter-chips").innerHTML = chips.join("");
+
+      // Filtered transactions
+      const q = state.search.trim().toLowerCase();
+      const filtered = state.transactions.filter((t) => {
+        if (!state.showExcluded && t.excluded) return false;
+        if (state.ownerFilter !== "ALL" && t.owner !== state.ownerFilter) return false;
+        if (state.ccOnly && !t.isCreditCard) return false;
+        if (state.catFilter !== "ALL" && t.category !== state.catFilter) return false;
+        if (q) {
+          const hay = `${t.merchant} ${t.bank} ${t.subject} ${t.category} ${t.note}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const listEl = document.getElementById("tx-list");
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty">No transactions found in this period.</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map((t) => `
+        <div class="tx-item ${t.excluded ? "excluded" : ""}" data-id="${esc(t.id)}">
+          <div style="min-width:0;flex:1;">
+            <div class="tx-merchant">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.merchant)}</span>
+              ${t.isCreditCard ? `<span class="tag cc">CC</span>` : ""}
+            </div>
+            <div class="tx-meta">${esc(t.bank)} • ${esc(t.date.slice(0, 10))} • ${esc(t.owner)}</div>
+            ${t.note ? `<div class="tx-note">${esc(t.note)}</div>` : ""}
+            <div class="tx-tags">
+              <span class="tag">${esc(t.category)}</span>
+              ${t.excluded ? `<span class="tag excl">${esc(t.excludeReason || "Excluded")}</span>` : ""}
+            </div>
+          </div>
+          <div class="tx-amt">${fmtIDR(t.amount)}</div>
+        </div>
+      `).join("");
+    }
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+    }
+
+    function populateCatSelect(el, selected) {
+      el.innerHTML = state.categories.map((c) => `<option value="${esc(c)}" ${c === selected ? "selected" : ""}>${esc(c)}</option>`).join("");
+    }
+
+    // ---- EVENT LISTENERS ----
+    document.getElementById("btn-prev-cycle").addEventListener("click", () => shiftCycle(-1));
+    document.getElementById("btn-next-cycle").addEventListener("click", () => shiftCycle(1));
+    document.getElementById("card-me").addEventListener("click", () => {
+      state.ownerFilter = state.ownerFilter === "ME" ? "ALL" : "ME"; state.ccOnly = false; render();
+    });
+    document.getElementById("card-wife").addEventListener("click", () => {
+      state.ownerFilter = state.ownerFilter === "WIFE" ? "ALL" : "WIFE"; state.ccOnly = false; render();
+    });
+    document.getElementById("card-cc").addEventListener("click", () => {
+      state.ccOnly = !state.ccOnly; state.ownerFilter = "ALL"; render();
+    });
+    document.getElementById("cat-toggle").addEventListener("click", () => {
+      state.catExpanded = !state.catExpanded; render();
+    });
+    document.getElementById("search-input").addEventListener("input", (e) => {
+      state.search = e.target.value; render();
+    });
+    document.getElementById("filter-chips").addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip");
+      if (!btn) return;
+      if (btn.dataset.excl) state.showExcluded = !state.showExcluded;
+      else if (btn.dataset.cat) state.catFilter = state.catFilter === btn.dataset.cat ? "ALL" : btn.dataset.cat;
+      render();
+    });
+
+    // Close modals
+    document.querySelectorAll("[data-close]").forEach((b) => {
+      b.addEventListener("click", () => document.getElementById(b.dataset.close).classList.add("hidden"));
+    });
+
+    // Date modal
+    document.getElementById("btn-date-modal").addEventListener("click", () => {
+      document.getElementById("inp-start").value = state.startDate;
+      document.getElementById("inp-end").value = state.endDate;
+      document.getElementById("modal-dates").classList.remove("hidden");
+    });
+    document.getElementById("btn-reset-cycle").addEventListener("click", () => {
+      setCycleFromDay(state.config.cycleStartDay || 25);
+      document.getElementById("modal-dates").classList.add("hidden");
+      loadExpenses();
+    });
+    document.getElementById("btn-apply-dates").addEventListener("click", () => {
+      const s = document.getElementById("inp-start").value;
+      const e = document.getElementById("inp-end").value;
+      if (s && e) { state.startDate = s; state.endDate = e; loadExpenses(); }
+      document.getElementById("modal-dates").classList.add("hidden");
+    });
+
+    // Sync Gmail
+    document.getElementById("btn-sync").addEventListener("click", async () => {
+      if (!state.url) return toast("Configure Settings first");
+      setLoading(true);
+      try {
+        const res = await postApi({ action: "sync", daysBack: 14 });
+        toast(`Synced ${res.added || 0} new transactions`);
+        await loadExpenses();
+      } catch (err) {
+        showBanner("Sync failed: " + err.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // Edit transaction
+    document.getElementById("tx-list").addEventListener("click", (e) => {
+      const item = e.target.closest(".tx-item");
+      if (!item) return;
+      const tx = state.transactions.find((t) => t.id === item.dataset.id);
+      if (!tx) return;
+      state.editingTx = tx;
+      document.getElementById("edit-summary").textContent = `${tx.merchant} • ${fmtIDR(tx.amount)}`;
+      document.getElementById("edit-owner").value = tx.owner;
+      populateCatSelect(document.getElementById("edit-category"), tx.category);
+      document.getElementById("edit-remember").checked = false;
+      document.getElementById("edit-note").value = tx.note || "";
+      document.getElementById("edit-excluded").checked = !!tx.excluded;
+      document.getElementById("edit-reason").value = tx.excludeReason || "";
+      document.getElementById("edit-reason-wrap").classList.toggle("hidden", !tx.excluded);
+      document.getElementById("modal-edit").classList.remove("hidden");
+    });
+
+    document.getElementById("edit-excluded").addEventListener("change", (e) => {
+      document.getElementById("edit-reason-wrap").classList.toggle("hidden", !e.target.checked);
+    });
+
+    document.getElementById("btn-save-edit").addEventListener("click", async () => {
+      const tx = state.editingTx;
+      if (!tx) return;
+      const payload = {
+        action: "updateTransaction",
+        id: tx.id,
+        owner: document.getElementById("edit-owner").value,
+        category: document.getElementById("edit-category").value,
+        rememberRule: document.getElementById("edit-remember").checked,
+        note: document.getElementById("edit-note").value.trim(),
+        excluded: document.getElementById("edit-excluded").checked,
+        excludeReason: document.getElementById("edit-reason").value.trim(),
+      };
+      document.getElementById("modal-edit").classList.add("hidden");
+      setLoading(true);
+      try {
+        await postApi(payload);
+        Object.assign(tx, {
+          owner: payload.owner, category: payload.category,
+          note: payload.note, excluded: payload.excluded, excludeReason: payload.excludeReason
+        });
+        render();
+        toast(payload.rememberRule ? `Saved & remembered rule for ${tx.merchant}` : "Transaction updated");
+      } catch (err) {
+        showBanner("Update failed: " + err.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // Manual cash expense
+    document.getElementById("btn-add-manual").addEventListener("click", () => {
+      document.getElementById("man-amount").value = "";
+      document.getElementById("man-merchant").value = "";
+      document.getElementById("man-note").value = "";
+      document.getElementById("man-date").value = fmtDate(new Date());
+      populateCatSelect(document.getElementById("man-category"), "Food & Dining");
+      document.getElementById("modal-manual").classList.remove("hidden");
+    });
+
+    document.getElementById("btn-save-manual").addEventListener("click", async () => {
+      const amount = Number(document.getElementById("man-amount").value);
+      if (!amount || amount <= 0) return toast("Enter a valid amount");
+      const payload = {
+        action: "addManualExpense",
+        amount,
+        merchant: document.getElementById("man-merchant").value.trim() || "Cash Expense",
+        owner: document.getElementById("man-owner").value,
+        category: document.getElementById("man-category").value,
+        date: (document.getElementById("man-date").value || fmtDate(new Date())) + "T12:00:00",
+        note: document.getElementById("man-note").value.trim(),
+      };
+      document.getElementById("modal-manual").classList.add("hidden");
+      setLoading(true);
+      try {
+        await postApi(payload);
+        toast("Cash expense added");
+        await loadExpenses();
+      } catch (err) {
+        showBanner("Failed to add: " + err.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // Settings
+    document.getElementById("btn-settings").addEventListener("click", () => {
+      document.getElementById("set-url").value = state.url;
+      document.getElementById("set-key").value = state.apiKey;
+      document.getElementById("set-my-sal").value = state.config.mySalary || "";
+      document.getElementById("set-wife-sal").value = state.config.wifeSalary || "";
+      document.getElementById("set-cycle-day").value = state.config.cycleStartDay || 25;
+      document.getElementById("modal-settings").classList.remove("hidden");
+    });
+
+    document.getElementById("btn-save-settings").addEventListener("click", async () => {
+      state.url = document.getElementById("set-url").value.trim();
+      state.apiKey = document.getElementById("set-key").value.trim();
+      localStorage.setItem("fet_url", state.url);
+      localStorage.setItem("fet_key", state.apiKey);
+      const mySalary = Number(document.getElementById("set-my-sal").value) || 0;
+      const wifeSalary = Number(document.getElementById("set-wife-sal").value) || 0;
+      const cycleStartDay = Math.min(28, Math.max(1, Number(document.getElementById("set-cycle-day").value) || 25));
+      document.getElementById("modal-settings").classList.add("hidden");
+
+      if (!state.url) return;
+      setLoading(true);
+      try {
+        await postApi({ action: "updateConfig", mySalary, wifeSalary, cycleStartDay });
+        state.config = { mySalary, wifeSalary, cycleStartDay };
+        setCycleFromDay(cycleStartDay);
+        toast("Settings saved");
+        await loadExpenses();
+      } catch (err) {
+        showBanner("Saved URL locally, but backend error: " + err.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
