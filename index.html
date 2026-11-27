@@ -591,9 +591,11 @@
       document.getElementById("loading-bar").classList.toggle("hidden", !on);
     }
 
-    // ---- API CALLS (CORS-SAFE FOR APPS SCRIPT) ----
     async function loadExpenses() {
-      if (!state.url) return;
+      if (!state.url) {
+        showBanner("Tap ⚙️ Settings to enter your Apps Script Web App URL & Secret API Key.");
+        return;
+      }
       setLoading(true);
       showBanner("");
       try {
@@ -602,15 +604,17 @@
         u.searchParams.set("key", state.apiKey);
         u.searchParams.set("startDate", state.startDate);
         u.searchParams.set("endDate", state.endDate);
-        const res = await fetch(u.toString());
+        const res = await fetch(u.toString(), { redirect: "follow" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
         const data = await res.json();
         if (data.error) throw new Error(data.error);
         state.transactions = data.transactions || [];
         state.config = data.config || state.config;
         if (Array.isArray(data.categories) && data.categories.length) state.categories = data.categories;
         render();
+        toast(`Loaded ${state.transactions.length} transactions from sheet`);
       } catch (err) {
-        showBanner("Failed to load: " + err.message);
+        showBanner("Backend connection error: " + err.message + ". Check Web App URL & API Key in ⚙️ Settings.");
       } finally {
         setLoading(false);
       }
